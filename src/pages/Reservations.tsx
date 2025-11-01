@@ -1,0 +1,266 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { Calendar, Clock, Users } from "lucide-react";
+
+// API Configuration - change this to your backend URL
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const Reservations = () => {
+  const [formData, setFormData] = useState({
+    customerName: '',
+    email: "",
+    phone: "",
+    date: "",
+    time: "",
+    guests: "",
+    newsletter: false
+  });
+  
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { toast } = useToast();
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value, type, checked } = e.target;
+    setFormData({
+      ...formData,
+      [name]: type === 'checkbox' ? checked : value
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Basic validation
+    if (!formData.customerName || !formData.email || !formData.date || !formData.time || !formData.guests) {
+      toast({
+        title: "Missing Information",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      toast({
+        title: "Invalid Email",
+        description: "Please enter a valid email address.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      // Real API call to Flask backend
+      const response = await fetch(`${API_URL}/reservations`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          customerName: formData.customerName,
+          email: formData.email,
+          phone: formData.phone,
+          date: formData.date,
+          time: formData.time,
+          guests: parseInt(formData.guests),
+          newsletter: formData.newsletter
+        })
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        // Success - reservation created
+        toast({
+          title: "Reservation Confirmed!",
+          description: `${result.message} Reservation ID: ${result.reservationId}. Confirmation email sent to ${formData.email}.`,
+        });
+        
+        // Reset form
+        setFormData({
+          customerName: "",
+          email: "",
+          phone: "",
+          date: "",
+          time: "",
+          guests: "",
+          newsletter: false
+        });
+      } else {
+        // Error from backend (e.g., fully booked)
+        toast({
+          title: "Reservation Failed",
+          description: result.error || "Unable to complete your reservation. Please try a different time slot.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      // Network or connection error
+      console.error('Reservation error:', error);
+      toast({
+        title: "Connection Error",
+        description: "Unable to connect to the reservation system. Please check your connection and try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <main className="min-h-screen pt-24 pb-16 bg-background">
+      <div className="container mx-auto px-4 max-w-2xl">
+        <header className="text-center mb-12">
+          <h1 className="text-5xl font-bold mb-4 text-primary">Reserve Your Table</h1>
+          <p className="text-lg text-muted-foreground">
+            Join us for an unforgettable dining experience. Book your table today.
+          </p>
+        </header>
+
+        <Card className="shadow-elegant">
+          <CardHeader className="bg-gradient-to-br from-primary/5 to-accent/5">
+            <CardTitle className="text-2xl">Reservation Details</CardTitle>
+            <CardDescription>
+              Please fill in your information to reserve a table
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="customerName">Full Name *</Label>
+                  <Input
+                    id="customerName"
+                    name="customerName"
+                    value={formData.customerName}
+                    onChange={handleChange}
+                    required
+                    placeholder="John Doe"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email Address *</Label>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    required
+                    placeholder="john@example.com"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="phone">Phone Number (Optional)</Label>
+                <Input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  placeholder="(202) 555-0123"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="date" className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4" />
+                    Date *
+                  </Label>
+                  <Input
+                    id="date"
+                    name="date"
+                    type="date"
+                    value={formData.date}
+                    onChange={handleChange}
+                    required
+                    min={new Date().toISOString().split('T')[0]}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="time" className="flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    Time *
+                  </Label>
+                  <Input
+                    id="time"
+                    name="time"
+                    type="time"
+                    value={formData.time}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="guests" className="flex items-center gap-2">
+                    <Users className="w-4 h-4" />
+                    Guests *
+                  </Label>
+                  <Input
+                    id="guests"
+                    name="guests"
+                    type="number"
+                    min="1"
+                    max="12"
+                    value={formData.guests}
+                    onChange={handleChange}
+                    required
+                    placeholder="2"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-start space-x-2">
+                <input
+                  type="checkbox"
+                  name="newsletter"
+                  id="newsletter"
+                  checked={formData.newsletter}
+                  onChange={handleChange}
+                  className="mt-1 w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
+                />
+                <label htmlFor="newsletter" className="text-sm text-muted-foreground">
+                  Sign up for our newsletter to receive special offers and updates
+                </label>
+              </div>
+
+              <Button 
+                type="submit" 
+                className="w-full gradient-elegant text-white border-0 hover:shadow-gold transition-smooth"
+                disabled={isSubmitting}
+                size="lg"
+              >
+                {isSubmitting ? "Reserving..." : "Confirm Reservation"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <div className="mt-8 p-6 bg-muted/50 rounded-lg">
+          <h3 className="font-semibold mb-2">Reservation Policy</h3>
+          <ul className="text-sm text-muted-foreground space-y-1">
+            <li>• Reservations are held for 15 minutes past the scheduled time</li>
+            <li>• Please call us at (202) 555-4567 to modify or cancel your reservation</li>
+            <li>• For parties larger than 12, please contact us directly</li>
+          </ul>
+        </div>
+      </div>
+    </main>
+  );
+};
+
+export default Reservations;

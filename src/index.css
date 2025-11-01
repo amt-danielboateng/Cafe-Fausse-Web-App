@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    --background: 32 20% 97%;
+    --foreground: 25 15% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 25 15% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 25 15% 15%;
+
+    --primary: 0 45% 35%;
+    --primary-foreground: 32 30% 95%;
+
+    --secondary: 38 50% 55%;
+    --secondary-foreground: 25 15% 15%;
+
+    --muted: 32 15% 90%;
+    --muted-foreground: 25 10% 45%;
+
+    --accent: 38 50% 55%;
+    --accent-foreground: 25 15% 15%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 32 20% 85%;
+    --input: 32 20% 85%;
+    --ring: 0 45% 35%;
+
+    --radius: 0.5rem;
+
+    /* Custom design tokens */
+    --burgundy: 0 45% 35%;
+    --burgundy-dark: 0 50% 25%;
+    --gold: 38 50% 55%;
+    --gold-light: 38 60% 65%;
+    --cream: 32 30% 95%;
+    --warm-gray: 25 10% 45%;
+
+    --gradient-elegant: linear-gradient(135deg, hsl(0 45% 35%) 0%, hsl(0 50% 25%) 100%);
+    --gradient-gold: linear-gradient(135deg, hsl(38 50% 55%) 0%, hsl(38 60% 65%) 100%);
+    --gradient-overlay: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.2) 100%);
+
+    --shadow-elegant: 0 10px 40px -10px hsl(0 45% 35% / 0.2);
+    --shadow-gold: 0 8px 30px -8px hsl(38 50% 55% / 0.3);
+
+    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .dark {
+    --background: 25 15% 8%;
+    --foreground: 32 30% 95%;
+
+    --card: 25 15% 12%;
+    --card-foreground: 32 30% 95%;
+
+    --popover: 25 15% 12%;
+    --popover-foreground: 32 30% 95%;
+
+    --primary: 38 50% 55%;
+    --primary-foreground: 25 15% 15%;
+
+    --secondary: 0 45% 35%;
+    --secondary-foreground: 32 30% 95%;
+
+    --muted: 25 10% 20%;
+    --muted-foreground: 32 15% 60%;
+
+    --accent: 38 50% 55%;
+    --accent-foreground: 25 15% 15%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 25 10% 20%;
+    --input: 25 10% 20%;
+    --ring: 38 50% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+}
+
+@layer utilities {
+  .gradient-elegant {
+    background: var(--gradient-elegant);
+  }
+
+  .gradient-gold {
+    background: var(--gradient-gold);
+  }
+
+  .shadow-elegant {
+    box-shadow: var(--shadow-elegant);
+  }
+
+  .shadow-gold {
+    box-shadow: var(--shadow-gold);
+  }
+
+  .transition-smooth {
+    transition: var(--transition-smooth);
+  }
+}
