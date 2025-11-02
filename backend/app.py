@@ -170,6 +170,53 @@ def create_reservation():
     except Exception as e:
         print(f"Server error: {e}")
         return jsonify({'error': f'Server error: {str(e)}'}), 500
+    
+@app.route('/api/reservations/paged', methods=['GET'])
+def get_reservations_paged():
+    """Get reservations paginated (10 per page, newest first)"""
+    try:
+        # Get page number from query string
+        page = int(request.args.get('page', 1))
+        limit = 10
+        offset = (page - 1) * limit
+
+        conn = get_db_connection()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+        cursor.execute('''
+            SELECT 
+                r.reservation_id,
+                r.table_number,
+                r.time_slot,
+                r.number_of_guests,
+                c.customer_name,
+                c.customer_email
+            FROM Reservations r
+            JOIN Customers c ON r.customer_id = c.customer_id
+            ORDER BY r.time_slot DESC
+            LIMIT %s OFFSET %s
+        ''', (limit, offset))
+
+        reservations = cursor.fetchall()
+
+        # Get total count for pagination
+        cursor.execute('SELECT COUNT(*) FROM Reservations')
+        total_count = cursor.fetchone()['count']
+
+        cursor.close()
+        conn.close()
+
+        return jsonify({
+            'reservations': reservations,
+            'page': page,
+            'total_pages': (total_count + limit - 1) // limit,
+            'total_count': total_count
+        }), 200
+
+    except Exception as e:
+        print(f"Error fetching paginated reservations: {e}")
+        return jsonify({'error': 'Failed to fetch reservations'}), 500
+
 
 @app.route('/api/reservations/<int:reservation_id>', methods=['GET'])
 def get_reservation(reservation_id):

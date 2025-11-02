@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Calendar, Clock, Users } from "lucide-react";
+import { Pagination } from "@/components/Pagination";
 
 // API Configuration - change this to your backend URL
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -19,7 +20,7 @@ const Reservations = () => {
     guests: "",
     newsletter: false
   });
-  
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -33,7 +34,7 @@ const Reservations = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Basic validation
     if (!formData.customerName || !formData.email || !formData.date || !formData.time || !formData.guests) {
       toast({
@@ -83,7 +84,9 @@ const Reservations = () => {
           title: "Reservation Confirmed!",
           description: `${result.message} Reservation ID: ${result.reservationId}. Confirmation email sent to ${formData.email}.`,
         });
-        
+        await fetchReservations(1);
+
+
         // Reset form
         setFormData({
           customerName: "",
@@ -114,6 +117,28 @@ const Reservations = () => {
       setIsSubmitting(false);
     }
   };
+
+  const [reservations, setReservations] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const fetchReservations = async (pageNumber = 1) => {
+    try {
+      const res = await fetch(`${API_URL}/reservations/paged?page=${pageNumber}`);
+      const data = await res.json();
+      if (res.ok) {
+        setReservations(data.reservations);
+        setPage(data.page);
+        setTotalPages(data.total_pages);
+      }
+    } catch (error) {
+      console.error("Failed to fetch reservations", error);
+    }
+  };
+
+  useEffect(() => {
+    fetchReservations(page);
+  }, [page]);
 
   return (
     <main className="min-h-screen pt-24 pb-16 bg-background">
@@ -238,8 +263,8 @@ const Reservations = () => {
                 </label>
               </div>
 
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 className="w-full gradient-elegant text-white border-0 hover:shadow-gold transition-smooth"
                 disabled={isSubmitting}
                 size="lg"
@@ -249,6 +274,51 @@ const Reservations = () => {
             </form>
           </CardContent>
         </Card>
+        <div className="mt-16 max-w-4xl mx-auto">
+          <h2 className="text-3xl font-semibold mb-6 text-center">Recent Reservations</h2>
+          {reservations.length === 0 ? (
+            <p className="text-center text-muted-foreground">No reservations yet.</p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {reservations.map((r) => (
+                <Card key={r.reservation_id} className="shadow-sm hover:shadow-md transition-smooth">
+                  <CardHeader>
+                    <CardTitle className="text-lg font-semibold">{r.customer_name}</CardTitle>
+                    <CardDescription>{r.customer_email}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <p className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-primary" />
+                      {new Date(r.time_slot).toLocaleDateString()}
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-primary" />
+                      {new Date(r.time_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-primary" />
+                      {r.number_of_guests} guest(s)
+                    </p>
+                    <p className="text-sm text-muted-foreground">Table #{r.table_number}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex justify-center mt-8">
+              <Pagination
+                current={page}
+                total={totalPages * 10}
+                pageSize={10}
+                onChange={(p) => setPage(p)}
+                showSizeChanger={false}
+              />
+            </div>
+          )}
+        </div>
 
         <div className="mt-8 p-6 bg-muted/50 rounded-lg">
           <h3 className="font-semibold mb-2">Reservation Policy</h3>
