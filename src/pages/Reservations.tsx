@@ -283,7 +283,7 @@ const Reservations = () => {
               {reservations.map((r) => (
                 <Card key={r.reservation_id} className="shadow-elegant">
                   <CardHeader className="bg-gradient-to-br from-primary/5 to-accent/5">
-                    <CardTitle className="text-2xl"s>{r.customer_name}</CardTitle>
+                    <CardTitle className="text-2xl">{r.customer_name}</CardTitle>
                     <CardDescription>{r.customer_email}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2">
