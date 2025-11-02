@@ -279,11 +279,11 @@ const Reservations = () => {
           {reservations.length === 0 ? (
             <p className="text-center text-muted-foreground">No reservations yet.</p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
               {reservations.map((r) => (
-                <Card key={r.reservation_id} className="shadow-sm hover:shadow-md transition-smooth">
-                  <CardHeader>
-                    <CardTitle className="text-lg font-semibold">{r.customer_name}</CardTitle>
+                <Card key={r.reservation_id} className="shadow-elegant">
+                  <CardHeader className="bg-gradient-to-br from-primary/5 to-accent/5">
+                    <CardTitle className="text-2xl"s>{r.customer_name}</CardTitle>
                     <CardDescription>{r.customer_email}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2">
