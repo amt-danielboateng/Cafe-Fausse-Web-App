@@ -1,0 +1,101 @@
+-- Create Customers table
+CREATE TABLE IF NOT EXISTS Customers (
+    customer_id SERIAL PRIMARY KEY,
+    customer_name VARCHAR(255) NOT NULL,
+    customer_email VARCHAR(255) NOT NULL UNIQUE,
+    phone_number VARCHAR(20),
+    newsletter_signup BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create Reservations table
+CREATE TABLE IF NOT EXISTS Reservations (
+    reservation_id SERIAL PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES Customers(customer_id) ON DELETE CASCADE,
+    time_slot TIMESTAMP NOT NULL,
+    table_number INTEGER NOT NULL,
+    number_of_guests INTEGER NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT valid_table CHECK (table_number BETWEEN 1 AND 30),
+    CONSTRAINT valid_guests CHECK (number_of_guests > 0),
+    CONSTRAINT unique_table_time UNIQUE(table_number, time_slot)
+);
+
+-- Create indexes for better performance
+CREATE INDEX IF NOT EXISTS idx_reservations_time_slot ON Reservations(time_slot);
+CREATE INDEX IF NOT EXISTS idx_reservations_customer_id ON Reservations(customer_id);
+CREATE INDEX IF NOT EXISTS idx_customers_email ON Customers(customer_email);
+
+-- Create a view for easy querying
+CREATE OR REPLACE VIEW reservation_details AS
+SELECT 
+    r.reservation_id,
+    r.table_number,
+    r.time_slot,
+    r.number_of_guests,
+    r.created_at as reservation_created,
+    c.customer_id,
+    c.customer_name,
+    c.customer_email,
+    c.phone_number,
+    c.newsletter_signup
+FROM Reservations r
+JOIN Customers c ON r.customer_id = c.customer_id
+ORDER BY r.time_slot DESC;
+
+-- Function to get available tables for a time slot
+CREATE OR REPLACE FUNCTION get_available_tables(slot_time TIMESTAMP)
+RETURNS TABLE(table_num INTEGER) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT generate_series AS table_num
+    FROM generate_series(1, 30)
+    WHERE generate_series NOT IN (
+        SELECT table_number 
+        FROM Reservations 
+        WHERE time_slot = slot_time
+    );
+END;
+$$ LANGUAGE plpgsql;
+
+-- Function to check if a time slot is fully booked
+CREATE OR REPLACE FUNCTION is_fully_booked(slot_time TIMESTAMP)
+RETURNS BOOLEAN AS $$
+DECLARE
+    reserved_count INTEGER;
+BEGIN
+    SELECT COUNT(*) INTO reserved_count
+    FROM Reservations
+    WHERE time_slot = slot_time;
+    
+    RETURN reserved_count >= 30;
+END;
+$$ LANGUAGE plpgsql;
+
+
+
+
+-- List all tables
+SELECT table_name 
+FROM information_schema.tables 
+WHERE table_schema = 'public';
+
+
+
+-- Insert test customers
+INSERT INTO Customers (customer_name, customer_email, phone_number, newsletter_signup)
+VALUES 
+    ('John Doe', 'john@example.com', '+1-555-0001', TRUE),
+    ('Jane Smith', 'jane@example.com', '+1-555-0002', FALSE),
+    ('Bob Wilson', 'bob@example.com', '+1-555-0003', TRUE);
+
+-- Insert test reservations
+INSERT INTO Reservations (customer_id, time_slot, table_number, number_of_guests)
+VALUES 
+    (1, '2024-12-25 19:00:00', 5, 2),
+    (2, '2024-12-25 19:30:00', 12, 4),
+    (3, '2024-12-26 20:00:00', 8, 3);
+
+
+-- View the data
+SELECT * FROM reservation_details;
