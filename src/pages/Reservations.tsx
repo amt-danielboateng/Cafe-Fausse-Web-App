@@ -18,82 +18,18 @@ const Reservations = () => {
     date: "",
     time: "",
     guests: "",
-    newsletter: false,
-    tableNumber: ""
+    newsletter: false
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [availableTables, setAvailableTables] = useState<number[]>([]);
-  const [isCheckingTables, setIsCheckingTables] = useState(false);
-  const [showTableSelection, setShowTableSelection] = useState(false);
   const { toast } = useToast();
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value, type, checked } = e.target as HTMLInputElement;
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value, type, checked } = e.target;
     setFormData({
       ...formData,
       [name]: type === 'checkbox' ? checked : value
     });
-    
-    // Reset table selection when date/time changes
-    if (name === 'date' || name === 'time') {
-      setFormData(prev => ({ ...prev, tableNumber: "" }));
-      setAvailableTables([]);
-      setShowTableSelection(false);
-    }
-  };
-
-  const checkAvailableTables = async () => {
-    if (!formData.date || !formData.time) {
-      toast({
-        title: "Missing Information",
-        description: "Please select date and time first.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsCheckingTables(true);
-    try {
-      const response = await fetch(`${API_URL}/available-tables`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          date: formData.date,
-          time: formData.time
-        })
-      });
-
-      const result = await response.json();
-
-      if (response.ok) {
-        setAvailableTables(result.available_tables);
-        setShowTableSelection(true);
-        if (result.available_tables.length === 0) {
-          toast({
-            title: "No Tables Available",
-            description: "All tables are booked for this time slot. Please select a different time.",
-            variant: "destructive",
-          });
-        }
-      } else {
-        toast({
-          title: "Error",
-          description: result.error || "Failed to check table availability.",
-          variant: "destructive",
-        });
-      }
-    } catch (error) {
-      toast({
-        title: "Connection Error",
-        description: "Unable to check table availability. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsCheckingTables(false);
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,8 +72,7 @@ const Reservations = () => {
           date: formData.date,
           time: formData.time,
           guests: parseInt(formData.guests),
-          newsletter: formData.newsletter,
-          tableNumber: formData.tableNumber ? parseInt(formData.tableNumber) : null
+          newsletter: formData.newsletter
         })
       });
 
@@ -160,11 +95,8 @@ const Reservations = () => {
           date: "",
           time: "",
           guests: "",
-          newsletter: false,
-          tableNumber: ""
+          newsletter: false
         });
-        setAvailableTables([]);
-        setShowTableSelection(false);
       } else {
         // Error from backend (e.g., fully booked)
         toast({
@@ -315,54 +247,6 @@ const Reservations = () => {
                     placeholder="2"
                   />
                 </div>
-              </div>
-
-              {/* Table Selection Section */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <Label className="text-base font-medium">Table Selection</Label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={checkAvailableTables}
-                    disabled={isCheckingTables || !formData.date || !formData.time}
-                  >
-                    {isCheckingTables ? "Checking..." : "Check Available Tables"}
-                  </Button>
-                </div>
-                
-                {showTableSelection && (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="tableNumber">Choose Table (Optional)</Label>
-                        <select
-                          id="tableNumber"
-                          name="tableNumber"
-                          value={formData.tableNumber}
-                          onChange={handleChange}
-                          className="w-full px-3 py-2 border border-input bg-background rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
-                        >
-                          <option value="">Random Table Assignment</option>
-                          {availableTables.map(tableNum => (
-                            <option key={tableNum} value={tableNum}>
-                              Table #{tableNum}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-sm text-muted-foreground">Available Tables</Label>
-                        <div className="text-sm p-2 bg-muted/50 rounded border">
-                          {availableTables.length > 0 
-                            ? `${availableTables.length} tables available: ${availableTables.slice(0, 5).join(', ')}${availableTables.length > 5 ? '...' : ''}` 
-                            : "No tables available for this time slot"}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
 
               <div className="flex items-start space-x-2">

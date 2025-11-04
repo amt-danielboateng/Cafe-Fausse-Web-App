@@ -255,41 +255,6 @@ def health_check():
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
-@app.route('/api/test', methods=['GET'])
-def test_endpoint():
-    """Test endpoint"""
-    return jsonify({'message': 'Server is working', 'timestamp': datetime.now().isoformat()}), 200
-
-@app.route('/api/available-tables', methods=['POST'])
-def get_available_tables_endpoint():
-    """Get available tables for a specific time slot"""
-    try:
-        data = request.get_json()
-        
-        if 'date' not in data or 'time' not in data:
-            return jsonify({'error': 'Date and time are required'}), 400
-        
-        # Parse datetime
-        date_str = data['date']
-        time_str = data['time']
-        time_slot = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
-        
-        # Check if time slot is in the past
-        if time_slot < datetime.now():
-            return jsonify({'error': 'Cannot check availability for past dates'}), 400
-        
-        available_tables = get_available_tables(time_slot)
-        
-        return jsonify({
-            'available_tables': available_tables,
-            'total_tables': TOTAL_TABLES
-        }), 200
-        
-    except ValueError as e:
-        return jsonify({'error': f'Invalid date/time format: {str(e)}'}), 400
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
-
 @app.route('/api/reservations', methods=['POST'])
 def create_reservation():
     """Create a new reservation"""
@@ -322,19 +287,8 @@ def create_reservation():
                 'available': False
             }), 409
         
-        # Handle table selection
-        selected_table = data.get('tableNumber')
-        if selected_table:
-            # Validate selected table is available
-            if selected_table not in available_tables:
-                return jsonify({
-                    'error': f'Table {selected_table} is not available for this time slot.',
-                    'available_tables': available_tables
-                }), 409
-            table_number = selected_table
-        else:
-            # Select random available table if none specified
-            table_number = random.choice(available_tables)
+        # Select random available table
+        table_number = random.choice(available_tables)
         
         conn = get_db_connection()
         cursor = conn.cursor(cursor_factory=RealDictCursor)
@@ -821,31 +775,6 @@ def subscribe_newsletter():
     except Exception as e:
         print(f"Newsletter subscription error: {e}")
         return jsonify({'error': 'Failed to process subscription. Please try again.'}), 500
-
-@app.route('/api/reservations/<int:reservation_id>', methods=['DELETE'])
-def delete_reservation(reservation_id):
-    """Delete a reservation"""
-    try:
-        conn = get_db_connection()
-        cursor = conn.cursor(cursor_factory=RealDictCursor)
-        
-        # Check if reservation exists
-        cursor.execute('SELECT reservation_id FROM Reservations WHERE reservation_id = %s', (reservation_id,))
-        if not cursor.fetchone():
-            cursor.close()
-            conn.close()
-            return jsonify({'error': 'Reservation not found'}), 404
-        
-        # Delete reservation
-        cursor.execute('DELETE FROM Reservations WHERE reservation_id = %s', (reservation_id,))
-        conn.commit()
-        cursor.close()
-        conn.close()
-        
-        return jsonify({'success': True, 'message': 'Reservation deleted successfully'}), 200
-        
-    except Exception as e:
-        return jsonify({'error': f'Server error: {str(e)}'}), 500
 
 if __name__ == '__main__':
     print("=" * 50)
