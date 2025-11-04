@@ -3,9 +3,10 @@ from flask_cors import CORS
 from flask_mail import Mail, Message
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from datetime import datetime
+from datetime import datetime, timedelta
 import random
 import os
+import secrets
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -20,7 +21,7 @@ DB_CONFIG = {
     'database': os.getenv('DB_NAME', 'cafe_fausse'),
     'user': os.getenv('DB_USER', 'postgres'),
     'password': os.getenv('DB_PASSWORD'),
-    'port': os.getenv('DB_PORT', '5432')
+    'port': os.getenv('DB_PORT')
 }
 
 # Email configuration
@@ -504,6 +505,53 @@ def get_reservation(reservation_id):
     except Exception as e:
         return jsonify({'error': f'Server error: {str(e)}'}), 500
 
+@app.route('/api/reservations/my', methods=['GET'])
+def get_my_reservations():
+    """Get reservations for authenticated user"""
+    try:
+        token = request.headers.get('Authorization', '').replace('Bearer ', '')
+        if not token:
+            return jsonify({'error': 'Authentication required'}), 401
+        
+        conn = get_db_connection()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Verify token and get email
+        cursor.execute('''
+            SELECT customer_email FROM User_Sessions 
+            WHERE session_token = %s AND expires_at > NOW()
+        ''', (token,))
+        
+        session = cursor.fetchone()
+        if not session:
+            cursor.close()
+            conn.close()
+            return jsonify({'error': 'Invalid or expired token'}), 401
+        
+        # Get user's reservations
+        cursor.execute('''
+            SELECT 
+                r.reservation_id,
+                r.table_number,
+                r.time_slot,
+                r.number_of_guests,
+                c.customer_name,
+                c.customer_email
+            FROM Reservations r
+            JOIN Customers c ON r.customer_id = c.customer_id
+            WHERE c.customer_email = %s
+            ORDER BY r.time_slot DESC
+        ''', (session['customer_email'],))
+        
+        reservations = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        
+        return jsonify([dict(r) for r in reservations]), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Server error: {str(e)}'}), 500
+
 @app.route('/api/reservations', methods=['GET'])
 def get_all_reservations():
     """Get all reservations"""
@@ -821,6 +869,82 @@ def subscribe_newsletter():
     except Exception as e:
         print(f"Newsletter subscription error: {e}")
         return jsonify({'error': 'Failed to process subscription. Please try again.'}), 500
+
+@app.route('/api/auth/login', methods=['POST'])
+def login():
+    """Simple email-based login"""
+    try:
+        data = request.get_json()
+        email = data.get('email', '').strip().lower()
+        
+        if not email:
+            return jsonify({'error': 'Email is required'}), 400
+        
+        conn = get_db_connection()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Check if customer exists
+        cursor.execute('SELECT customer_email FROM Customers WHERE customer_email = %s', (email,))
+        if not cursor.fetchone():
+            cursor.close()
+            conn.close()
+            return jsonify({'error': 'No account found with this email'}), 404
+        
+        # Generate session token
+        token = secrets.token_urlsafe(32)
+        expires_at = datetime.now() + timedelta(hours=24)
+        
+        # Create session
+        cursor.execute('''
+            INSERT INTO User_Sessions (customer_email, session_token, expires_at)
+            VALUES (%s, %s, %s)
+        ''', (email, token, expires_at))
+        
+        conn.commit()
+        cursor.close()
+        conn.close()
+        
+        return jsonify({
+            'success': True,
+            'token': token,
+            'expires_at': expires_at.isoformat()
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Login failed: {str(e)}'}), 500
+
+@app.route('/api/auth/verify', methods=['POST'])
+def verify_session():
+    """Verify session token"""
+    try:
+        data = request.get_json()
+        token = data.get('token')
+        
+        if not token:
+            return jsonify({'error': 'Token required'}), 400
+        
+        conn = get_db_connection()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        
+        cursor.execute('''
+            SELECT customer_email FROM User_Sessions 
+            WHERE session_token = %s AND expires_at > NOW()
+        ''', (token,))
+        
+        session = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        
+        if not session:
+            return jsonify({'error': 'Invalid or expired token'}), 401
+        
+        return jsonify({
+            'valid': True,
+            'email': session['customer_email']
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Verification failed: {str(e)}'}), 500
 
 @app.route('/api/reservations/<int:reservation_id>', methods=['DELETE'])
 def delete_reservation(reservation_id):

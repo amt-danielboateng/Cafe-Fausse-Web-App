@@ -4,8 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, Clock, Users } from "lucide-react";
+import { Calendar, Clock, Users, LogOut } from "lucide-react";
 import { Pagination } from "@/components/Pagination";
+import LoginForm from "@/components/LoginForm";
 
 // API Configuration - change this to your backend URL
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -26,6 +27,8 @@ const Reservations = () => {
   const [availableTables, setAvailableTables] = useState<number[]>([]);
   const [isCheckingTables, setIsCheckingTables] = useState(false);
   const [showTableSelection, setShowTableSelection] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
   const { toast } = useToast();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -149,7 +152,9 @@ const Reservations = () => {
           title: "Reservation Confirmed!",
           description: `${result.message} Reservation ID: ${result.reservationId}. Confirmation email sent to ${formData.email}.`,
         });
-        await fetchReservations(1);
+        if (isAuthenticated) {
+          fetchReservations();
+        }
 
 
         // Reset form
@@ -190,29 +195,81 @@ const Reservations = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  const fetchReservations = async (pageNumber = 1) => {
+  const fetchReservations = async () => {
+    if (!isAuthenticated) return;
+    
     try {
-      const res = await fetch(`${API_URL}/reservations/paged?page=${pageNumber}`);
+      const token = localStorage.getItem('authToken');
+      const res = await fetch(`${API_URL}/reservations/my`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
       const data = await res.json();
       if (res.ok) {
-        setReservations(data.reservations);
-        setPage(data.page);
-        setTotalPages(data.total_pages);
+        setReservations(data);
+      } else if (res.status === 401) {
+        handleLogout();
       }
     } catch (error) {
       console.error("Failed to fetch reservations", error);
     }
   };
 
+  const handleLogin = (token: string, email: string) => {
+    setIsAuthenticated(true);
+    setUserEmail(email);
+    fetchReservations();
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('authToken');
+    setIsAuthenticated(false);
+    setUserEmail("");
+    setReservations([]);
+  };
+
+  const checkAuthStatus = async () => {
+    const token = localStorage.getItem('authToken');
+    if (!token) return;
+
+    try {
+      const res = await fetch(`${API_URL}/auth/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setIsAuthenticated(true);
+        setUserEmail(data.email);
+      } else {
+        localStorage.removeItem('authToken');
+      }
+    } catch (error) {
+      localStorage.removeItem('authToken');
+    }
+  };
+
   useEffect(() => {
-    fetchReservations(page);
-  }, [page]);
+    checkAuthStatus();
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchReservations();
+      // Auto-fill email if logged in and form is empty
+      if (!formData.email) {
+        setFormData(prev => ({ ...prev, email: userEmail }));
+      }
+    }
+  }, [isAuthenticated, userEmail]);
 
   return (
     <main className="min-h-screen pt-24 pb-16 bg-background">
       <div className="container mx-auto px-4 max-w-2xl">
-        <header className="text-center mb-12">
-          <h1 className="text-5xl font-bold mb-4 text-primary">Reserve Your Table</h1>
+        <header className="text-center mb-6">
+          <h1 className="text-5xl font-bold text-primary mb-3">Reserve Your Table</h1>
           <p className="text-lg text-muted-foreground">
             Join us for an unforgettable dining experience. Book your table today.
           </p>
@@ -390,51 +447,50 @@ const Reservations = () => {
             </form>
           </CardContent>
         </Card>
-        <div className="mt-16 max-w-4xl mx-auto">
-          <h2 className="text-3xl font-semibold mb-6 text-center">Recent Reservations</h2>
-          {reservations.length === 0 ? (
-            <p className="text-center text-muted-foreground">No reservations yet.</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
-              {reservations.map((r) => (
-                <Card key={r.reservation_id} className="shadow-elegant">
-                  <CardHeader className="bg-gradient-to-br from-primary/5 to-accent/5">
-                    <CardTitle className="text-2xl">{r.customer_name}</CardTitle>
-                    <CardDescription>{r.customer_email}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <p className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-primary" />
-                      {new Date(r.time_slot).toLocaleDateString()}
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-primary" />
-                      {new Date(r.time_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-primary" />
-                      {r.number_of_guests} guest(s)
-                    </p>
-                    <p className="text-sm text-muted-foreground">Table #{r.table_number}</p>
-                  </CardContent>
-                </Card>
-              ))}
+        {!isAuthenticated ? (
+          <div className="mt-16">
+            <LoginForm onLogin={handleLogin} />
+          </div>
+        ) : (
+          <div className="mt-16 max-w-4xl mx-auto">
+            <h2 className="text-3xl font-semibold mb-6 text-center">Your Reservations</h2>
+            {reservations.length === 0 ? (
+              <p className="text-center text-muted-foreground">You have no reservations yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
+                {reservations.map((r) => (
+                  <Card key={r.reservation_id} className="shadow-elegant">
+                    <CardHeader className="bg-gradient-to-br from-primary/5 to-accent/5">
+                      <CardTitle className="text-2xl">{r.customer_name}</CardTitle>
+                      <CardDescription>{r.customer_email}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      <p className="flex items-center gap-2">
+                        <Calendar className="w-4 h-4 text-primary" />
+                        {new Date(r.time_slot).toLocaleDateString()}
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-primary" />
+                        {new Date(r.time_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                      <p className="flex items-center gap-2">
+                        <Users className="w-4 h-4 text-primary" />
+                        {r.number_of_guests} guest(s)
+                      </p>
+                      <p className="text-sm text-muted-foreground">Table #{r.table_number}</p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+            <div className="mt-6 text-center">
+              <Button variant="outline" onClick={handleLogout}>
+                <LogOut className="w-4 h-4 mr-2" />
+                Logout
+              </Button>
             </div>
-          )}
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex justify-center mt-8">
-              <Pagination
-                current={page}
-                total={totalPages * 10}
-                pageSize={10}
-                onChange={(p) => setPage(p)}
-                showSizeChanger={false}
-              />
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="mt-8 p-6 bg-muted/50 rounded-lg">
           <h3 className="font-semibold mb-2">Reservation Policy</h3>

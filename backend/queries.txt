@@ -99,3 +99,28 @@ VALUES
 
 -- View the data
 SELECT * FROM reservation_details;
+
+-- Authentication table for user sessions
+CREATE TABLE IF NOT EXISTS User_Sessions (
+    session_id SERIAL PRIMARY KEY,
+    customer_email VARCHAR(255) NOT NULL REFERENCES Customers(customer_email) ON DELETE CASCADE,
+    session_token VARCHAR(255) NOT NULL UNIQUE,
+    expires_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Index for faster session lookups
+CREATE INDEX IF NOT EXISTS idx_user_sessions_token ON User_Sessions(session_token);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_email ON User_Sessions(customer_email);
+
+-- Function to clean expired sessions
+CREATE OR REPLACE FUNCTION cleanup_expired_sessions()
+RETURNS INTEGER AS $$
+DECLARE
+    deleted_count INTEGER;
+BEGIN
+    DELETE FROM User_Sessions WHERE expires_at < NOW();
+    GET DIAGNOSTICS deleted_count = ROW_COUNT;
+    RETURN deleted_count;
+END;
+$$ LANGUAGE plpgsql;

@@ -17,7 +17,7 @@ DB_CONFIG = {
     'database': os.getenv('DB_NAME', 'cafe_fausse'),
     'user': os.getenv('DB_USER', 'postgres'),
     'password': os.getenv('DB_PASSWORD'),
-    'port': os.getenv('DB_PORT', '5432')
+    'port': os.getenv('DB_PORT',)
 }
 
 def check_tables():

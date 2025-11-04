@@ -26,22 +26,24 @@ const Header = () => {
           </Link>
 
           {/* Desktop Navigation */}
-          <ul className="hidden md:flex items-center gap-8">
-            {navItems.map((item) => (
-              <li key={item.path}>
-                <Link
-                  to={item.path}
-                  className={`text-sm font-medium transition-smooth ${
-                    isActive(item.path)
-                      ? "text-primary border-b-2 border-primary pb-1"
-                      : "text-foreground hover:text-primary"
-                  }`}
-                >
-                  {item.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="hidden md:flex items-center gap-8">
+            <ul className="flex items-center gap-8">
+              {navItems.map((item) => (
+                <li key={item.path}>
+                  <Link
+                    to={item.path}
+                    className={`text-sm font-medium transition-smooth ${
+                      isActive(item.path)
+                        ? "text-primary border-b-2 border-primary pb-1"
+                        : "text-foreground hover:text-primary"
+                    }`}
+                  >
+                    {item.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
 
           {/* Mobile Menu Button */}
           <Button
