@@ -4,8 +4,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Calendar, Clock, Users } from "lucide-react";
+import { Calendar, Clock, Users, LogOut } from "lucide-react";
 import { Pagination } from "@/components/Pagination";
+import LoginForm from "@/components/LoginForm";
 
 // API Configuration - change this to your backend URL
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -16,7 +17,8 @@ const Reservations = () => {
     email: "",
     phone: "",
     date: "",
-    time: "",
+    startTime: "",
+    endTime: "",
     guests: "",
     newsletter: false,
     tableNumber: ""
@@ -26,6 +28,9 @@ const Reservations = () => {
   const [availableTables, setAvailableTables] = useState<number[]>([]);
   const [isCheckingTables, setIsCheckingTables] = useState(false);
   const [showTableSelection, setShowTableSelection] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const { toast } = useToast();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -36,7 +41,7 @@ const Reservations = () => {
     });
     
     // Reset table selection when date/time changes
-    if (name === 'date' || name === 'time') {
+    if (name === 'date' || name === 'startTime' || name === 'endTime') {
       setFormData(prev => ({ ...prev, tableNumber: "" }));
       setAvailableTables([]);
       setShowTableSelection(false);
@@ -44,10 +49,10 @@ const Reservations = () => {
   };
 
   const checkAvailableTables = async () => {
-    if (!formData.date || !formData.time) {
+    if (!formData.date || !formData.startTime || !formData.endTime) {
       toast({
         title: "Missing Information",
-        description: "Please select date and time first.",
+        description: "Please select date, start time, and end time first.",
         variant: "destructive",
       });
       return;
@@ -62,7 +67,9 @@ const Reservations = () => {
         },
         body: JSON.stringify({
           date: formData.date,
-          time: formData.time
+          time: formData.startTime,
+          startTime: formData.startTime,
+          endTime: formData.endTime
         })
       });
 
@@ -71,6 +78,10 @@ const Reservations = () => {
       if (response.ok) {
         setAvailableTables(result.available_tables);
         setShowTableSelection(true);
+        // Reset table selection if previously selected table is no longer available
+        if (formData.tableNumber && !result.available_tables.includes(parseInt(formData.tableNumber))) {
+          setFormData(prev => ({ ...prev, tableNumber: "" }));
+        }
         if (result.available_tables.length === 0) {
           toast({
             title: "No Tables Available",
@@ -100,10 +111,20 @@ const Reservations = () => {
     e.preventDefault();
 
     // Basic validation
-    if (!formData.customerName || !formData.email || !formData.date || !formData.time || !formData.guests) {
+    if (!formData.customerName || !formData.email || !formData.date || !formData.startTime || !formData.endTime || !formData.guests) {
       toast({
         title: "Missing Information",
         description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate end time is after start time
+    if (formData.startTime >= formData.endTime) {
+      toast({
+        title: "Invalid Time Range",
+        description: "End time must be after start time.",
         variant: "destructive",
       });
       return;
@@ -134,7 +155,9 @@ const Reservations = () => {
           email: formData.email,
           phone: formData.phone,
           date: formData.date,
-          time: formData.time,
+          time: formData.startTime,
+          startTime: formData.startTime,
+          endTime: formData.endTime,
           guests: parseInt(formData.guests),
           newsletter: formData.newsletter,
           tableNumber: formData.tableNumber ? parseInt(formData.tableNumber) : null
@@ -149,7 +172,9 @@ const Reservations = () => {
           title: "Reservation Confirmed!",
           description: `${result.message} Reservation ID: ${result.reservationId}. Confirmation email sent to ${formData.email}.`,
         });
-        await fetchReservations(1);
+        if (isAuthenticated) {
+          fetchReservations();
+        }
 
 
         // Reset form
@@ -158,7 +183,8 @@ const Reservations = () => {
           email: "",
           phone: "",
           date: "",
-          time: "",
+          startTime: "",
+          endTime: "",
           guests: "",
           newsletter: false,
           tableNumber: ""
@@ -190,29 +216,128 @@ const Reservations = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  const fetchReservations = async (pageNumber = 1) => {
+  const fetchReservations = async () => {
+    if (!isAuthenticated) return;
+    
     try {
-      const res = await fetch(`${API_URL}/reservations/paged?page=${pageNumber}`);
+      const token = localStorage.getItem('authToken');
+      const res = await fetch(`${API_URL}/reservations/my`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
       const data = await res.json();
       if (res.ok) {
-        setReservations(data.reservations);
-        setPage(data.page);
-        setTotalPages(data.total_pages);
+        // Handle both old format (array) and new format (object with reservations)
+        if (Array.isArray(data)) {
+          setReservations(data);
+          setIsAdmin(false);
+        } else {
+          setReservations(data.reservations || []);
+          setIsAdmin(data.isAdmin || false);
+        }
+      } else if (res.status === 401) {
+        handleLogout();
       }
     } catch (error) {
       console.error("Failed to fetch reservations", error);
+      setReservations([]);
+    }
+  };
+
+  const handleLogin = (token: string, email: string) => {
+    setIsAuthenticated(true);
+    setUserEmail(email);
+    fetchReservations();
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('authToken');
+    setIsAuthenticated(false);
+    setUserEmail("");
+    setIsAdmin(false);
+    setReservations([]);
+  };
+
+  const deleteReservation = async (reservationId: number) => {
+    try {
+      const token = localStorage.getItem('authToken');
+      const res = await fetch(`${API_URL}/reservations/${reservationId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      if (res.ok) {
+        toast({
+          title: "Reservation Cancelled",
+          description: "Your reservation has been successfully cancelled.",
+        });
+        fetchReservations();
+      } else {
+        toast({
+          title: "Error",
+          description: "Failed to cancel reservation.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Unable to cancel reservation.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const checkAuthStatus = async () => {
+    const token = localStorage.getItem('authToken');
+    if (!token) return;
+
+    try {
+      const res = await fetch(`${API_URL}/auth/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setIsAuthenticated(true);
+        setUserEmail(data.email);
+      } else {
+        localStorage.removeItem('authToken');
+      }
+    } catch (error) {
+      localStorage.removeItem('authToken');
     }
   };
 
   useEffect(() => {
-    fetchReservations(page);
-  }, [page]);
+    checkAuthStatus();
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchReservations();
+      // Auto-fill email if logged in and form is empty
+      if (!formData.email) {
+        setFormData(prev => ({ ...prev, email: userEmail }));
+      }
+    }
+  }, [isAuthenticated, userEmail]);
 
   return (
-    <main className="min-h-screen pt-24 pb-16 bg-background">
+    <main className="min-h-screen pt-24 pb-16 bg-background relative">
+      {isAuthenticated && (
+        <Button variant="outline" onClick={handleLogout} className="fixed top-20 right-2.5 z-50">
+          <LogOut className="w-4 h-4 mr-2" />
+          Logout
+        </Button>
+      )}
       <div className="container mx-auto px-4 max-w-2xl">
-        <header className="text-center mb-12">
-          <h1 className="text-5xl font-bold mb-4 text-primary">Reserve Your Table</h1>
+        <header className="text-center mb-6">
+          <h1 className="text-5xl font-bold text-primary mb-3">Reserve Your Table</h1>
           <p className="text-lg text-muted-foreground">
             Join us for an unforgettable dining experience. Book your table today.
           </p>
@@ -266,7 +391,7 @@ const Reservations = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
                 <div className="space-y-2">
                   <Label htmlFor="date" className="flex items-center gap-2">
                     <Calendar className="w-4 h-4" />
@@ -284,15 +409,30 @@ const Reservations = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="time" className="flex items-center gap-2">
+                  <Label htmlFor="startTime" className="flex items-center gap-2">
                     <Clock className="w-4 h-4" />
-                    Time *
+                    Start Time *
                   </Label>
                   <Input
-                    id="time"
-                    name="time"
+                    id="startTime"
+                    name="startTime"
                     type="time"
-                    value={formData.time}
+                    value={formData.startTime}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="endTime" className="flex items-center gap-2">
+                    <Clock className="w-4 h-4" />
+                    End Time *
+                  </Label>
+                  <Input
+                    id="endTime"
+                    name="endTime"
+                    type="time"
+                    value={formData.endTime}
                     onChange={handleChange}
                     required
                   />
@@ -326,7 +466,7 @@ const Reservations = () => {
                     variant="outline"
                     size="sm"
                     onClick={checkAvailableTables}
-                    disabled={isCheckingTables || !formData.date || !formData.time}
+                    disabled={isCheckingTables || !formData.date || !formData.startTime || !formData.endTime}
                   >
                     {isCheckingTables ? "Checking..." : "Check Available Tables"}
                   </Button>
@@ -390,51 +530,58 @@ const Reservations = () => {
             </form>
           </CardContent>
         </Card>
-        <div className="mt-16 max-w-4xl mx-auto">
-          <h2 className="text-3xl font-semibold mb-6 text-center">Recent Reservations</h2>
-          {reservations.length === 0 ? (
-            <p className="text-center text-muted-foreground">No reservations yet.</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
-              {reservations.map((r) => (
-                <Card key={r.reservation_id} className="shadow-elegant">
-                  <CardHeader className="bg-gradient-to-br from-primary/5 to-accent/5">
-                    <CardTitle className="text-2xl">{r.customer_name}</CardTitle>
-                    <CardDescription>{r.customer_email}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <p className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-primary" />
-                      {new Date(r.time_slot).toLocaleDateString()}
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-primary" />
-                      {new Date(r.time_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-primary" />
-                      {r.number_of_guests} guest(s)
-                    </p>
-                    <p className="text-sm text-muted-foreground">Table #{r.table_number}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
+        {!isAuthenticated ? (
+          <div className="mt-16">
+            <LoginForm onLogin={handleLogin} />
+          </div>
+        ) : (
+          <div className="mt-16 max-w-4xl mx-auto">
+            <h2 className="text-3xl font-semibold mb-6 text-center">
+              {isAdmin ? 'All Reservations' : 'Your Reservations'}
+            </h2>
+            {reservations.length === 0 ? (
+              <p className="text-center text-muted-foreground">
+                {isAdmin ? 'No reservations found in the system.' : 'You have no reservations yet.'}
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
+                {reservations.map((r) => (
+                  <Card key={r.reservation_id} className="shadow-elegant">
+                    <CardHeader className="text-center bg-gradient-to-br from-primary/5 to-accent/5">
+                      <CardTitle className="text-2xl">{r.customer_name}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-center space-y-2 mt-2">
+                      <p className="flex items-center justify-center gap-2">
+                        <Calendar className="w-4 h-4 text-primary" />
+                        {new Date(r.time_slot).toLocaleDateString()}
+                      </p>
+                      <p className="flex items-center justify-center gap-2">
+                        <Clock className="w-4 h-4 text-primary" />
+                        {new Date(r.time_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                      <p className="flex items-center justify-center gap-2">
+                        <Users className="w-4 h-4 text-primary" />
+                        {r.number_of_guests} guest(s)
+                      </p>
+                      <p className="text-sm text-muted-foreground">Table #{r.table_number}</p>
+                      {!isAdmin && (
+                        <Button 
+                          variant="destructive" 
+                          size="sm" 
+                          className="mt-2"
+                          onClick={() => deleteReservation(r.reservation_id)}
+                        >
+                          Cancel Reservation
+                        </Button>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex justify-center mt-8">
-              <Pagination
-                current={page}
-                total={totalPages * 10}
-                pageSize={10}
-                onChange={(p) => setPage(p)}
-                showSizeChanger={false}
-              />
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="mt-8 p-6 bg-muted/50 rounded-lg">
           <h3 className="font-semibold mb-2">Reservation Policy</h3>

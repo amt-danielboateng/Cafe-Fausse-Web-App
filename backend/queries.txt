@@ -99,3 +99,207 @@ VALUES
 
 -- View the data
 SELECT * FROM reservation_details;
+
+-- Authentication table for user sessions
+CREATE TABLE IF NOT EXISTS User_Sessions (
+    session_id SERIAL PRIMARY KEY,
+    customer_email VARCHAR(255) NOT NULL REFERENCES Customers(customer_email) ON DELETE CASCADE,
+    session_token VARCHAR(255) NOT NULL UNIQUE,
+    expires_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Index for faster session lookups
+CREATE INDEX IF NOT EXISTS idx_user_sessions_token ON User_Sessions(session_token);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_email ON User_Sessions(customer_email);
+
+-- Function to clean expired sessions
+CREATE OR REPLACE FUNCTION cleanup_expired_sessions()
+RETURNS INTEGER AS $$
+DECLARE
+    deleted_count INTEGER;
+BEGIN
+    DELETE FROM User_Sessions WHERE expires_at < NOW();
+    GET DIAGNOSTICS deleted_count = ROW_COUNT;
+    RETURN deleted_count;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Additional table modifications for enhanced reservation system
+ALTER TABLE Reservations ADD COLUMN IF NOT EXISTS start_time TIMESTAMP;
+ALTER TABLE Reservations ADD COLUMN IF NOT EXISTS end_time TIMESTAMP;
+
+-- Update existing reservations to have start_time and end_time
+UPDATE Reservations 
+SET start_time = time_slot, 
+    end_time = time_slot + INTERVAL '2 hours' 
+WHERE start_time IS NULL;
+
+-- Additional queries used by the application
+
+-- Query to check table availability with time overlap
+-- Used in get_available_tables() function
+SELECT DISTINCT table_number 
+FROM Reservations 
+WHERE (start_time < %s AND end_time > %s)
+   OR (start_time < %s AND end_time > %s)
+   OR (start_time >= %s AND start_time < %s);
+
+-- Query to get paginated reservations (newest first)
+SELECT 
+    r.reservation_id,
+    r.table_number,
+    r.time_slot,
+    r.number_of_guests,
+    c.customer_name,
+    c.customer_email
+FROM Reservations r
+JOIN Customers c ON r.customer_id = c.customer_id
+ORDER BY r.time_slot DESC
+LIMIT %s OFFSET %s;
+
+-- Query to get total reservation count for pagination
+SELECT COUNT(*) FROM Reservations;
+
+-- Query to get specific reservation details
+SELECT 
+    r.reservation_id,
+    r.table_number,
+    r.time_slot,
+    r.number_of_guests,
+    c.customer_name,
+    c.customer_email,
+    c.phone_number
+FROM Reservations r
+JOIN Customers c ON r.customer_id = c.customer_id
+WHERE r.reservation_id = %s;
+
+-- Query to get user's reservations (for authenticated users)
+SELECT 
+    r.reservation_id,
+    r.table_number,
+    r.time_slot,
+    r.number_of_guests,
+    c.customer_name,
+    c.customer_email
+FROM Reservations r
+JOIN Customers c ON r.customer_id = c.customer_id
+WHERE c.customer_email = %s
+ORDER BY r.time_slot DESC;
+
+-- Query to get all reservations (admin view)
+SELECT 
+    r.reservation_id,
+    r.table_number,
+    r.time_slot,
+    r.number_of_guests,
+    COALESCE(c.customer_name, 'Unknown') as customer_name,
+    COALESCE(c.customer_email, 'Unknown') as customer_email
+FROM Reservations r
+LEFT JOIN Customers c ON r.customer_id = c.customer_id
+ORDER BY r.time_slot DESC
+LIMIT 200;
+
+-- Newsletter subscription queries
+
+-- Check if customer exists and newsletter status
+SELECT customer_id, newsletter_signup FROM Customers 
+WHERE customer_email = %s;
+
+-- Update existing customer to subscribe to newsletter
+UPDATE Customers 
+SET newsletter_signup = TRUE,
+    customer_name = COALESCE(NULLIF(%s, ''), customer_name)
+WHERE customer_email = %s
+RETURNING customer_id;
+
+-- Create new customer with newsletter subscription
+INSERT INTO Customers (customer_name, customer_email, newsletter_signup)
+VALUES (%s, %s, TRUE)
+RETURNING customer_id;
+
+-- Authentication queries
+
+-- Check if customer exists for login
+SELECT customer_email FROM Customers WHERE customer_email = %s;
+
+-- Create user session
+INSERT INTO User_Sessions (customer_email, session_token, expires_at)
+VALUES (%s, %s, %s);
+
+-- Verify session token
+SELECT customer_email FROM User_Sessions 
+WHERE session_token = %s AND expires_at > NOW();
+
+-- Reservation management queries
+
+-- Insert reservation with time overlap protection
+INSERT INTO Reservations (customer_id, time_slot, table_number, number_of_guests, start_time, end_time)
+VALUES (%s, %s, %s, %s, %s, %s)
+RETURNING reservation_id;
+
+-- Update existing customer information during reservation
+UPDATE Customers 
+SET customer_name = %s,
+    phone_number = %s,
+    newsletter_signup = %s
+WHERE customer_id = %s;
+
+-- Delete reservation
+DELETE FROM Reservations WHERE reservation_id = %s;
+
+-- Check if reservation exists before deletion
+SELECT reservation_id FROM Reservations WHERE reservation_id = %s;
+
+-- Maintenance queries
+
+-- Clean up expired sessions (run periodically)
+SELECT cleanup_expired_sessions();
+
+-- Get database statistics
+SELECT 
+    (SELECT COUNT(*) FROM Customers) as total_customers,
+    (SELECT COUNT(*) FROM Reservations) as total_reservations,
+    (SELECT COUNT(*) FROM Customers WHERE newsletter_signup = TRUE) as newsletter_subscribers,
+    (SELECT COUNT(*) FROM User_Sessions WHERE expires_at > NOW()) as active_sessions;
+
+-- Get upcoming reservations (next 7 days)
+SELECT 
+    r.reservation_id,
+    r.table_number,
+    r.time_slot,
+    r.number_of_guests,
+    c.customer_name,
+    c.customer_email
+FROM Reservations r
+JOIN Customers c ON r.customer_id = c.customer_id
+WHERE r.time_slot BETWEEN NOW() AND NOW() + INTERVAL '7 days'
+ORDER BY r.time_slot ASC;
+
+-- Get table utilization statistics
+SELECT 
+    table_number,
+    COUNT(*) as reservation_count,
+    MIN(time_slot) as first_reservation,
+    MAX(time_slot) as last_reservation
+FROM Reservations
+GROUP BY table_number
+ORDER BY reservation_count DESC;
+
+-- Additional test data for enhanced features
+
+-- Insert test user sessions
+INSERT INTO User_Sessions (customer_email, session_token, expires_at)
+VALUES 
+    ('john@example.com', 'test_token_123', NOW() + INTERVAL '24 hours'),
+    ('admin@cafefausse.com', 'admin_token_456', NOW() + INTERVAL '24 hours');
+
+-- Update customers for newsletter testing
+UPDATE Customers SET newsletter_signup = TRUE WHERE customer_email IN ('john@example.com', 'jane@example.com');
+
+-- Insert more test reservations with start_time and end_time
+INSERT INTO Reservations (customer_id, time_slot, table_number, number_of_guests, start_time, end_time)
+VALUES 
+    (1, '2024-12-27 18:00:00', 15, 2, '2024-12-27 18:00:00', '2024-12-27 20:00:00'),
+    (2, '2024-12-27 19:00:00', 20, 6, '2024-12-27 19:00:00', '2024-12-27 21:00:00'),
+    (3, '2024-12-28 17:30:00', 3, 4, '2024-12-28 17:30:00', '2024-12-28 19:30:00');
