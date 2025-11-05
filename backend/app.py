@@ -46,17 +46,19 @@ def get_db_connection():
         print(f"Database connection error: {e}")
         raise
 
-def get_available_tables(time_slot):
-    """Get list of available tables for a specific time slot"""
+def get_available_tables(start_time, end_time):
+    """Get list of available tables for a specific time range"""
     conn = get_db_connection()
     cursor = conn.cursor()
     
-    # Get all reserved tables for this time slot
+    # Get tables that have overlapping reservations
     cursor.execute('''
-        SELECT table_number 
+        SELECT DISTINCT table_number 
         FROM Reservations 
-        WHERE time_slot = %s
-    ''', (time_slot,))
+        WHERE (start_time < %s AND end_time > %s)
+           OR (start_time < %s AND end_time > %s)
+           OR (start_time >= %s AND start_time < %s)
+    ''', (end_time, start_time, start_time, start_time, start_time, end_time))
     
     reserved_tables = [row[0] for row in cursor.fetchall()]
     cursor.close()
@@ -273,17 +275,22 @@ def get_available_tables_endpoint():
         # Parse datetime
         date_str = data['date']
         time_str = data['time']
-        time_slot = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
+        start_time = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
+        
+        # Default 2-hour duration
+        duration_hours = data.get('duration', 2)
+        end_time = start_time + timedelta(hours=duration_hours)
         
         # Check if time slot is in the past
-        if time_slot < datetime.now():
+        if start_time < datetime.now():
             return jsonify({'error': 'Cannot check availability for past dates'}), 400
         
-        available_tables = get_available_tables(time_slot)
+        available_tables = get_available_tables(start_time, end_time)
         
         return jsonify({
             'available_tables': available_tables,
-            'total_tables': TOTAL_TABLES
+            'total_tables': TOTAL_TABLES,
+            'duration_hours': duration_hours
         }), 200
         
     except ValueError as e:
@@ -307,17 +314,45 @@ def create_reservation():
         # Parse datetime
         date_str = data['date']
         time_str = data['time']
-        time_slot = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
+        start_time = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
+        
+        # Default 2-hour duration
+        duration_hours = data.get('duration', 2)
+        end_time = start_time + timedelta(hours=duration_hours)
         
         # Check if time slot is in the past
-        if time_slot < datetime.now():
+        if start_time < datetime.now():
             return jsonify({'error': 'Cannot make reservations for past dates'}), 400
         
         # Check available tables
-        available_tables = get_available_tables(time_slot)
-        print(f"Available tables for {time_slot}: {available_tables}")
+        available_tables = get_available_tables(start_time, end_time)
+        print(f"Available tables for {start_time} to {end_time}: {available_tables}")
         
         if not available_tables:
+            return jsonify({
+                'error': 'All tables are booked for this time slot. Please select a different time.',
+                'available': False
+            }), 409
+        
+        conn = get_db_connection()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        
+        # Re-check available tables at reservation time to prevent race conditions
+        cursor.execute('''
+            SELECT DISTINCT table_number 
+            FROM Reservations 
+            WHERE (start_time < %s AND end_time > %s)
+               OR (start_time < %s AND end_time > %s)
+               OR (start_time >= %s AND start_time < %s)
+        ''', (end_time, start_time, start_time, start_time, start_time, end_time))
+        
+        reserved_tables = [row[0] for row in cursor.fetchall()]
+        all_tables = set(range(1, TOTAL_TABLES + 1))
+        current_available_tables = list(all_tables - set(reserved_tables))
+        
+        if not current_available_tables:
+            cursor.close()
+            conn.close()
             return jsonify({
                 'error': 'All tables are booked for this time slot. Please select a different time.',
                 'available': False
@@ -326,19 +361,18 @@ def create_reservation():
         # Handle table selection
         selected_table = data.get('tableNumber')
         if selected_table:
-            # Validate selected table is available
-            if selected_table not in available_tables:
+            # Validate selected table is still available
+            if selected_table not in current_available_tables:
+                cursor.close()
+                conn.close()
                 return jsonify({
-                    'error': f'Table {selected_table} is not available for this time slot.',
-                    'available_tables': available_tables
+                    'error': f'Table {selected_table} is no longer available for this time slot.',
+                    'available_tables': current_available_tables
                 }), 409
             table_number = selected_table
         else:
             # Select random available table if none specified
-            table_number = random.choice(available_tables)
-        
-        conn = get_db_connection()
-        cursor = conn.cursor(cursor_factory=RealDictCursor)
+            table_number = random.choice(current_available_tables)
         
         # Check if customer exists
         cursor.execute('''
@@ -371,14 +405,23 @@ def create_reservation():
             ))
             customer_id = cursor.fetchone()['customer_id']
         
-        # Create reservation
-        cursor.execute('''
-            INSERT INTO Reservations (customer_id, time_slot, table_number, number_of_guests)
-            VALUES (%s, %s, %s, %s)
-            RETURNING reservation_id
-        ''', (customer_id, time_slot, table_number, data['guests']))
-        
-        reservation_id = cursor.fetchone()['reservation_id']
+        # Create reservation with final availability check
+        try:
+            cursor.execute('''
+                INSERT INTO Reservations (customer_id, time_slot, table_number, number_of_guests, start_time, end_time)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING reservation_id
+            ''', (customer_id, start_time, table_number, data['guests'], start_time, end_time))
+            
+            reservation_id = cursor.fetchone()['reservation_id']
+        except psycopg2.IntegrityError:
+            # Table was booked by another user between our check and insert
+            cursor.close()
+            conn.close()
+            return jsonify({
+                'error': f'Table {table_number} was just booked by another customer. Please select a different table.',
+                'available': False
+            }), 409
         
         conn.commit()
         cursor.close()
@@ -390,7 +433,8 @@ def create_reservation():
         reservation_details = {
             'reservation_id': reservation_id,
             'table_number': table_number,
-            'time_slot': time_slot,
+            'time_slot': start_time,
+            'end_time': end_time,
             'guests': data['guests']
         }
         
@@ -411,7 +455,8 @@ def create_reservation():
             'message': response_message,
             'reservationId': reservation_id,
             'tableNumber': table_number,
-            'timeSlot': time_slot.isoformat(),
+            'timeSlot': start_time.isoformat(),
+            'endTime': end_time.isoformat(),
             'guests': data['guests'],
             'emailSent': email_sent
         }), 201
@@ -507,7 +552,7 @@ def get_reservation(reservation_id):
 
 @app.route('/api/reservations/my', methods=['GET'])
 def get_my_reservations():
-    """Get reservations for authenticated user"""
+    """Get reservations for authenticated user (or all reservations if admin)"""
     try:
         token = request.headers.get('Authorization', '').replace('Bearer ', '')
         if not token:
@@ -528,26 +573,50 @@ def get_my_reservations():
             conn.close()
             return jsonify({'error': 'Invalid or expired token'}), 401
         
-        # Get user's reservations
-        cursor.execute('''
-            SELECT 
-                r.reservation_id,
-                r.table_number,
-                r.time_slot,
-                r.number_of_guests,
-                c.customer_name,
-                c.customer_email
-            FROM Reservations r
-            JOIN Customers c ON r.customer_id = c.customer_id
-            WHERE c.customer_email = %s
-            ORDER BY r.time_slot DESC
-        ''', (session['customer_email'],))
+        user_email = session['customer_email']
+        
+        # Check if user is admin (hardcoded admin email)
+        ADMIN_EMAIL = 'admin@cafefausse.com'
+        
+        if user_email == ADMIN_EMAIL:
+            # Admin: Get all reservations
+            cursor.execute('''
+                SELECT 
+                    r.reservation_id,
+                    r.table_number,
+                    r.time_slot,
+                    r.number_of_guests,
+                    COALESCE(c.customer_name, 'Unknown') as customer_name,
+                    COALESCE(c.customer_email, 'Unknown') as customer_email
+                FROM Reservations r
+                LEFT JOIN Customers c ON r.customer_id = c.customer_id
+                ORDER BY r.time_slot DESC
+                LIMIT 200
+            ''')
+        else:
+            # Regular user: Get only their reservations
+            cursor.execute('''
+                SELECT 
+                    r.reservation_id,
+                    r.table_number,
+                    r.time_slot,
+                    r.number_of_guests,
+                    c.customer_name,
+                    c.customer_email
+                FROM Reservations r
+                JOIN Customers c ON r.customer_id = c.customer_id
+                WHERE c.customer_email = %s
+                ORDER BY r.time_slot DESC
+            ''', (user_email,))
         
         reservations = cursor.fetchall()
         cursor.close()
         conn.close()
         
-        return jsonify([dict(r) for r in reservations]), 200
+        return jsonify({
+            'reservations': [dict(r) for r in reservations],
+            'isAdmin': user_email == ADMIN_EMAIL
+        }), 200
         
     except Exception as e:
         return jsonify({'error': f'Server error: {str(e)}'}), 500
