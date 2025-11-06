@@ -305,6 +305,9 @@ def create_reservation():
         data = request.get_json()
         print(f"Received reservation request: {data}")
         
+        # Default 2-hour duration (define early to avoid UnboundLocalError)
+        duration_hours = data.get('duration', 2) if data else 2
+        
         # Validate required fields
         required_fields = ['customerName', 'email', 'date', 'time', 'guests']
         for field in required_fields:
@@ -315,9 +318,6 @@ def create_reservation():
         date_str = data['date']
         time_str = data['time']
         start_time = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
-        
-        # Default 2-hour duration
-        duration_hours = data.get('duration', 2)
         end_time = start_time + timedelta(hours=duration_hours)
         
         # Check if time slot is in the past

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Calendar, Clock, Users, LogOut } from "lucide-react";
 import { Pagination } from "@/components/Pagination";
@@ -335,7 +336,7 @@ const Reservations = () => {
           Logout
         </Button>
       )}
-      <div className="container mx-auto px-4 max-w-2xl">
+      <div className="container mx-auto px-4 max-w-4xl">
         <header className="text-center mb-6">
           <h1 className="text-5xl font-bold text-primary mb-3">Reserve Your Table</h1>
           <p className="text-lg text-muted-foreground">
@@ -343,254 +344,288 @@ const Reservations = () => {
           </p>
         </header>
 
-        <Card className="shadow-elegant">
-          <CardHeader className="bg-gradient-to-br from-primary/5 to-accent/5">
-            <CardTitle className="text-2xl">Reservation Details</CardTitle>
-            <CardDescription>
-              Please fill in your information to reserve a table
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="customerName">Full Name *</Label>
-                  <Input
-                    id="customerName"
-                    name="customerName"
-                    value={formData.customerName}
-                    onChange={handleChange}
-                    required
-                    placeholder="John Doe"
-                  />
-                </div>
+        <Tabs defaultValue="create" className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="create">Create Reservation</TabsTrigger>
+            <TabsTrigger value="view">View Reservations</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="create" className="space-y-6">
+            <Card className="shadow-elegant">
+              <CardHeader className="bg-gradient-to-br from-primary/5 to-accent/5">
+                <CardTitle className="text-2xl">Reservation Details</CardTitle>
+                <CardDescription>
+                  Please fill in your information to reserve a table
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="customerName">Full Name *</Label>
+                      <Input
+                        id="customerName"
+                        name="customerName"
+                        value={formData.customerName}
+                        onChange={handleChange}
+                        required
+                        placeholder="John Doe"
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email Address *</Label>
-                  <Input
-                    id="email"
-                    name="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required
-                    placeholder="john@example.com"
-                  />
-                </div>
-              </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email Address *</Label>
+                      <Input
+                        id="email"
+                        name="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        required
+                        placeholder="john@example.com"
+                      />
+                    </div>
+                  </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number (Optional)</Label>
-                <Input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  placeholder="(202) 555-0123"
-                />
-              </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone Number (Optional)</Label>
+                    <Input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      placeholder="(202) 555-0123"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                <div className="space-y-2">
-                  <Label htmlFor="date" className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4" />
-                    Date *
-                  </Label>
-                  <Input
-                    id="date"
-                    name="date"
-                    type="date"
-                    value={formData.date}
-                    onChange={handleChange}
-                    required
-                    min={new Date().toISOString().split('T')[0]}
-                  />
-                </div>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="date" className="flex items-center gap-2">
+                        <Calendar className="w-4 h-4" />
+                        Date *
+                      </Label>
+                      <Input
+                        id="date"
+                        name="date"
+                        type="date"
+                        value={formData.date}
+                        onChange={handleChange}
+                        required
+                        min={new Date().toISOString().split('T')[0]}
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="startTime" className="flex items-center gap-2">
-                    <Clock className="w-4 h-4" />
-                    Start Time *
-                  </Label>
-                  <Input
-                    id="startTime"
-                    name="startTime"
-                    type="time"
-                    value={formData.startTime}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="startTime" className="flex items-center gap-2">
+                        <Clock className="w-4 h-4" />
+                        Start Time *
+                      </Label>
+                      <Input
+                        id="startTime"
+                        name="startTime"
+                        type="time"
+                        value={formData.startTime}
+                        onChange={handleChange}
+                        required
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="endTime" className="flex items-center gap-2">
-                    <Clock className="w-4 h-4" />
-                    End Time *
-                  </Label>
-                  <Input
-                    id="endTime"
-                    name="endTime"
-                    type="time"
-                    value={formData.endTime}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="endTime" className="flex items-center gap-2">
+                        <Clock className="w-4 h-4" />
+                        End Time *
+                      </Label>
+                      <Input
+                        id="endTime"
+                        name="endTime"
+                        type="time"
+                        value={formData.endTime}
+                        onChange={handleChange}
+                        required
+                      />
+                    </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="guests" className="flex items-center gap-2">
-                    <Users className="w-4 h-4" />
-                    Guests *
-                  </Label>
-                  <Input
-                    id="guests"
-                    name="guests"
-                    type="number"
-                    min="1"
-                    max="12"
-                    value={formData.guests}
-                    onChange={handleChange}
-                    required
-                    placeholder="2"
-                  />
-                </div>
-              </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="guests" className="flex items-center gap-2">
+                        <Users className="w-4 h-4" />
+                        Guests *
+                      </Label>
+                      <Input
+                        id="guests"
+                        name="guests"
+                        type="number"
+                        min="1"
+                        max="12"
+                        value={formData.guests}
+                        onChange={handleChange}
+                        required
+                        placeholder="2"
+                      />
+                    </div>
+                  </div>
 
-              {/* Table Selection Section */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <Label className="text-base font-medium">Table Selection</Label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={checkAvailableTables}
-                    disabled={isCheckingTables || !formData.date || !formData.startTime || !formData.endTime}
-                  >
-                    {isCheckingTables ? "Checking..." : "Check Available Tables"}
-                  </Button>
-                </div>
-                
-                {showTableSelection && (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="tableNumber">Choose Table (Optional)</Label>
-                        <select
-                          id="tableNumber"
-                          name="tableNumber"
-                          value={formData.tableNumber}
-                          onChange={handleChange}
-                          className="w-full px-3 py-2 border border-input bg-background rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
-                        >
-                          <option value="">Random Table Assignment</option>
-                          {availableTables.map(tableNum => (
-                            <option key={tableNum} value={tableNum}>
-                              Table #{tableNum}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-sm text-muted-foreground">Available Tables</Label>
-                        <div className="text-sm p-2 bg-muted/50 rounded border">
-                          {availableTables.length > 0 
-                            ? `${availableTables.length} tables available: ${availableTables.slice(0, 5).join(', ')}${availableTables.length > 5 ? '...' : ''}` 
-                            : "No tables available for this time slot"}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-base font-medium">Table Selection</Label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={checkAvailableTables}
+                        disabled={isCheckingTables || !formData.date || !formData.startTime || !formData.endTime}
+                      >
+                        {isCheckingTables ? "Checking..." : "Check Available Tables"}
+                      </Button>
+                    </div>
+                    
+                    {showTableSelection && (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="tableNumber">Choose Table (Optional)</Label>
+                            <select
+                              id="tableNumber"
+                              name="tableNumber"
+                              value={formData.tableNumber}
+                              onChange={handleChange}
+                              className="w-full px-3 py-2 border border-input bg-background rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
+                            >
+                              <option value="">Random Table Assignment</option>
+                              {availableTables.map(tableNum => (
+                                <option key={tableNum} value={tableNum}>
+                                  Table #{tableNum}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-sm text-muted-foreground">Available Tables</Label>
+                            <div className="text-sm p-2 bg-muted/50 rounded border">
+                              {availableTables.length > 0 
+                                ? `${availableTables.length} tables available: ${availableTables.slice(0, 5).join(', ')}${availableTables.length > 5 ? '...' : ''}` 
+                                : "No tables available for this time slot"}
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-start space-x-2">
+                    <input
+                      type="checkbox"
+                      name="newsletter"
+                      id="newsletter"
+                      checked={formData.newsletter}
+                      onChange={handleChange}
+                      className="mt-1 w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
+                    />
+                    <label htmlFor="newsletter" className="text-sm text-muted-foreground">
+                      Sign up for our newsletter to receive special offers and updates
+                    </label>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    className="w-full gradient-elegant text-white border-0 hover:shadow-gold transition-smooth"
+                    disabled={isSubmitting}
+                    size="lg"
+                  >
+                    {isSubmitting ? "Reserving..." : "Confirm Reservation"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+            
+            {!isAuthenticated && (
+              <div className="mt-8">
+                <LoginForm onLogin={handleLogin} />
+              </div>
+            )}
+            
+            <div className="mt-8 p-6 bg-muted/50 rounded-lg">
+              <h3 className="font-semibold mb-2">Reservation Policy</h3>
+              <ul className="text-sm text-muted-foreground space-y-1">
+                <li>• Reservations are held for 15 minutes past the scheduled time</li>
+                <li>• Please call us at (202) 555-4567 to modify or cancel your reservation</li>
+                <li>• For parties larger than 12, please contact us directly</li>
+              </ul>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="view" className="space-y-6">
+            {!isAuthenticated ? (
+              <Card className="shadow-elegant">
+                <CardHeader className="text-center">
+                  <CardTitle>Login Required</CardTitle>
+                  <CardDescription>
+                    Please log in to view your reservations
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <LoginForm onLogin={handleLogin} />
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-6">
+                <div className="text-center">
+                  <h2 className="text-3xl font-semibold mb-2">
+                    {isAdmin ? 'All Reservations' : 'Your Reservations'}
+                  </h2>
+                  <p className="text-muted-foreground">
+                    {isAdmin ? 'Manage all restaurant reservations' : 'View and manage your reservations'}
+                  </p>
+                </div>
+                
+                {reservations.length === 0 ? (
+                  <Card className="shadow-elegant">
+                    <CardContent className="text-center py-12">
+                      <p className="text-muted-foreground">
+                        {isAdmin ? 'No reservations found in the system.' : 'You have no reservations yet.'}
+                      </p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
+                    {reservations.map((r) => (
+                      <Card key={r.reservation_id} className="shadow-elegant">
+                        <CardHeader className="text-center bg-gradient-to-br from-primary/5 to-accent/5">
+                          <CardTitle className="text-2xl">{r.customer_name}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="text-center space-y-2 mt-2">
+                          <p className="flex items-center justify-center gap-2">
+                            <Calendar className="w-4 h-4 text-primary" />
+                            {new Date(r.time_slot).toLocaleDateString()}
+                          </p>
+                          <p className="flex items-center justify-center gap-2">
+                            <Clock className="w-4 h-4 text-primary" />
+                            {new Date(r.time_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                          <p className="flex items-center justify-center gap-2">
+                            <Users className="w-4 h-4 text-primary" />
+                            {r.number_of_guests} guest(s)
+                          </p>
+                          <p className="text-sm text-muted-foreground">Table #{r.table_number}</p>
+                          {!isAdmin && (
+                            <Button 
+                              variant="destructive" 
+                              size="sm" 
+                              className="mt-2"
+                              onClick={() => deleteReservation(r.reservation_id)}
+                            >
+                              Cancel Reservation
+                            </Button>
+                          )}
+                        </CardContent>
+                      </Card>
+                    ))}
                   </div>
                 )}
               </div>
-
-              <div className="flex items-start space-x-2">
-                <input
-                  type="checkbox"
-                  name="newsletter"
-                  id="newsletter"
-                  checked={formData.newsletter}
-                  onChange={handleChange}
-                  className="mt-1 w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
-                />
-                <label htmlFor="newsletter" className="text-sm text-muted-foreground">
-                  Sign up for our newsletter to receive special offers and updates
-                </label>
-              </div>
-
-              <Button
-                type="submit"
-                className="w-full gradient-elegant text-white border-0 hover:shadow-gold transition-smooth"
-                disabled={isSubmitting}
-                size="lg"
-              >
-                {isSubmitting ? "Reserving..." : "Confirm Reservation"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-        {!isAuthenticated ? (
-          <div className="mt-16">
-            <LoginForm onLogin={handleLogin} />
-          </div>
-        ) : (
-          <div className="mt-16 max-w-4xl mx-auto">
-            <h2 className="text-3xl font-semibold mb-6 text-center">
-              {isAdmin ? 'All Reservations' : 'Your Reservations'}
-            </h2>
-            {reservations.length === 0 ? (
-              <p className="text-center text-muted-foreground">
-                {isAdmin ? 'No reservations found in the system.' : 'You have no reservations yet.'}
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-6">
-                {reservations.map((r) => (
-                  <Card key={r.reservation_id} className="shadow-elegant">
-                    <CardHeader className="text-center bg-gradient-to-br from-primary/5 to-accent/5">
-                      <CardTitle className="text-2xl">{r.customer_name}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-center space-y-2 mt-2">
-                      <p className="flex items-center justify-center gap-2">
-                        <Calendar className="w-4 h-4 text-primary" />
-                        {new Date(r.time_slot).toLocaleDateString()}
-                      </p>
-                      <p className="flex items-center justify-center gap-2">
-                        <Clock className="w-4 h-4 text-primary" />
-                        {new Date(r.time_slot).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                      <p className="flex items-center justify-center gap-2">
-                        <Users className="w-4 h-4 text-primary" />
-                        {r.number_of_guests} guest(s)
-                      </p>
-                      <p className="text-sm text-muted-foreground">Table #{r.table_number}</p>
-                      {!isAdmin && (
-                        <Button 
-                          variant="destructive" 
-                          size="sm" 
-                          className="mt-2"
-                          onClick={() => deleteReservation(r.reservation_id)}
-                        >
-                          Cancel Reservation
-                        </Button>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
             )}
-
-          </div>
-        )}
-
-        <div className="mt-8 p-6 bg-muted/50 rounded-lg">
-          <h3 className="font-semibold mb-2">Reservation Policy</h3>
-          <ul className="text-sm text-muted-foreground space-y-1">
-            <li>• Reservations are held for 15 minutes past the scheduled time</li>
-            <li>• Please call us at (202) 555-4567 to modify or cancel your reservation</li>
-            <li>• For parties larger than 12, please contact us directly</li>
-          </ul>
-        </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </main>
   );
