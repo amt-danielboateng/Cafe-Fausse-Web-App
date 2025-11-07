@@ -171,7 +171,7 @@ const Reservations = () => {
         // Success - reservation created
         toast({
           title: "Reservation Confirmed!",
-          description: `${result.message} Reservation ID: ${result.reservationId}. Confirmation email sent to ${formData.email}.`,
+          description: `${result.message} Reservation ID: ${result.reservationId}.`,
         });
         if (isAuthenticated) {
           fetchReservations();
@@ -258,6 +258,14 @@ const Reservations = () => {
     setUserEmail("");
     setIsAdmin(false);
     setReservations([]);
+  };
+
+  const canCancelReservation = (timeSlot: string) => {
+    const reservationTime = new Date(timeSlot);
+    const now = new Date();
+    const timeDifference = reservationTime.getTime() - now.getTime();
+    const minutesDifference = timeDifference / (1000 * 60);
+    return minutesDifference > 15;
   };
 
   const deleteReservation = async (reservationId: number) => {
@@ -491,7 +499,7 @@ const Reservations = () => {
                               onChange={handleChange}
                               className="w-full px-3 py-2 border border-input bg-background rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
                             >
-                              <option value="">Random Table Assignment</option>
+                              <option value="">Select Table</option>
                               {availableTables.map(tableNum => (
                                 <option key={tableNum} value={tableNum}>
                                   Table #{tableNum}
@@ -537,12 +545,6 @@ const Reservations = () => {
                 </form>
               </CardContent>
             </Card>
-            
-            {!isAuthenticated && (
-              <div className="mt-8">
-                <LoginForm onLogin={handleLogin} />
-              </div>
-            )}
             
             <div className="mt-8 p-6 bg-muted/50 rounded-lg">
               <h3 className="font-semibold mb-2">Reservation Policy</h3>
@@ -607,7 +609,7 @@ const Reservations = () => {
                             {r.number_of_guests} guest(s)
                           </p>
                           <p className="text-sm text-muted-foreground">Table #{r.table_number}</p>
-                          {!isAdmin && (
+                          {!isAdmin && canCancelReservation(r.time_slot) && (
                             <Button 
                               variant="destructive" 
                               size="sm" 
@@ -616,6 +618,11 @@ const Reservations = () => {
                             >
                               Cancel Reservation
                             </Button>
+                          )}
+                          {!isAdmin && !canCancelReservation(r.time_slot) && (
+                            <p className="text-xs text-muted-foreground mt-2">
+                              Cancellation not available (less than 15 minutes to start time)
+                            </p>
                           )}
                         </CardContent>
                       </Card>

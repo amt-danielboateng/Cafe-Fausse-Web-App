@@ -49,27 +49,38 @@ def get_db_connection():
 
 def get_available_tables(start_time, end_time):
     """Get list of available tables for a specific time range"""
-    conn = get_db_connection()
-    cursor = conn.cursor()
+    conn = None
+    cursor = None
     
-    # Get tables that have overlapping reservations
-    cursor.execute('''
-        SELECT DISTINCT table_number 
-        FROM Reservations 
-        WHERE (start_time < %s AND end_time > %s)
-           OR (start_time < %s AND end_time > %s)
-           OR (start_time >= %s AND start_time < %s)
-    ''', (end_time, start_time, start_time, start_time, start_time, end_time))
-    
-    reserved_tables = [row[0] for row in cursor.fetchall()]
-    cursor.close()
-    conn.close()
-    
-    # Return available tables
-    all_tables = set(range(1, TOTAL_TABLES + 1))
-    available_tables = list(all_tables - set(reserved_tables))
-    
-    return available_tables
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        
+        # Get tables that have overlapping reservations
+        cursor.execute('''
+            SELECT DISTINCT table_number 
+            FROM Reservations 
+            WHERE (start_time < %s AND end_time > %s)
+               OR (start_time < %s AND end_time > %s)
+               OR (start_time >= %s AND start_time < %s)
+        ''', (end_time, start_time, start_time, start_time, start_time, end_time))
+        
+        reserved_tables = [row[0] for row in cursor.fetchall()]
+        
+        # Return available tables
+        all_tables = set(range(1, TOTAL_TABLES + 1))
+        available_tables = list(all_tables - set(reserved_tables))
+        
+        return available_tables
+        
+    except Exception as e:
+        print(f"Error getting available tables: {e}")
+        return []
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
 
 def send_confirmation_email(customer_email, customer_name, reservation_details):
     """Send reservation confirmation email"""
@@ -232,6 +243,9 @@ def get_available_tables_endpoint():
 @app.route('/api/reservations', methods=['POST'])
 def create_reservation():
     """Create a new reservation"""
+    conn = None
+    cursor = None
+    
     try:
         data = request.get_json()
         print(f"Received reservation request: {data}")
@@ -282,8 +296,6 @@ def create_reservation():
         current_available_tables = list(all_tables - set(reserved_tables))
         
         if not current_available_tables:
-            cursor.close()
-            conn.close()
             return jsonify({
                 'error': 'All tables are booked for this time slot. Please select a different time.',
                 'available': False
@@ -294,8 +306,6 @@ def create_reservation():
         if selected_table:
             # Validate selected table is still available
             if selected_table not in current_available_tables:
-                cursor.close()
-                conn.close()
                 return jsonify({
                     'error': f'Table {selected_table} is no longer available for this time slot.',
                     'available_tables': current_available_tables
@@ -337,27 +347,15 @@ def create_reservation():
             customer_id = cursor.fetchone()['customer_id']
         
         # Create reservation with final availability check
-        try:
-            cursor.execute('''
-                INSERT INTO Reservations (customer_id, time_slot, table_number, number_of_guests, start_time, end_time)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                RETURNING reservation_id
-            ''', (customer_id, start_time, table_number, data['guests'], start_time, end_time))
-            
-            reservation_id = cursor.fetchone()['reservation_id']
-        except psycopg2.IntegrityError:
-            # Table was booked by another user between our check and insert
-            cursor.close()
-            conn.close()
-            return jsonify({
-                'error': f'Table {table_number} was just booked by another customer. Please select a different table.',
-                'available': False
-            }), 409
+        cursor.execute('''
+            INSERT INTO Reservations (customer_id, time_slot, table_number, number_of_guests, start_time, end_time)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING reservation_id
+        ''', (customer_id, start_time, table_number, data['guests'], start_time, end_time))
+        
+        reservation_id = cursor.fetchone()['reservation_id']
         
         conn.commit()
-        cursor.close()
-        conn.close()
-        
         print(f"Reservation created successfully: ID {reservation_id}, Table {table_number}")
         
         # Send confirmation email
@@ -399,10 +397,21 @@ def create_reservation():
         print(f"Database integrity error: {e}")
         if conn:
             conn.rollback()
-        return jsonify({'error': 'Database error - reservation conflict'}), 409
+        return jsonify({
+            'error': f'Table {table_number} was just booked by another customer. Please select a different table.',
+            'available': False
+        }), 409
     except Exception as e:
         print(f"Server error: {e}")
+        if conn:
+            conn.rollback()
         return jsonify({'error': f'Server error: {str(e)}'}), 500
+    finally:
+        # Always close database connections
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
     
 @app.route('/api/reservations/paged', methods=['GET'])
 def get_reservations_paged():
