@@ -315,16 +315,24 @@ def create_reservation():
             # Select random available table if none specified
             table_number = random.choice(current_available_tables)
         
-        # Check if customer exists
+        # Check if customer exists AND get their newsletter status BEFORE updating
         cursor.execute('''
-            SELECT customer_id FROM Customers WHERE customer_email = %s
+            SELECT customer_id, newsletter_signup FROM Customers WHERE customer_email = %s
         ''', (data['email'],))
         
         customer_row = cursor.fetchone()
         
+        # CRITICAL: Store original newsletter status BEFORE we update it
+        was_already_subscribed = False
+        
         if customer_row:
             customer_id = customer_row['customer_id']
+            # Get the ORIGINAL newsletter status
+            was_already_subscribed = customer_row.get('newsletter_signup', False) or False
+            
             print(f"Existing customer found: {customer_id}")
+            print(f"📰 Original newsletter status: {was_already_subscribed}")
+            
             cursor.execute('''
                 UPDATE Customers 
                 SET customer_name = %s,
@@ -333,6 +341,9 @@ def create_reservation():
                 WHERE customer_id = %s
             ''', (data['customerName'], data.get('phone', ''), data.get('newsletter', False), customer_id))
         else:
+            # New customer - definitely not subscribed before
+            was_already_subscribed = False
+            
             print(f"Creating new customer: {data['customerName']}")
             cursor.execute('''
                 INSERT INTO Customers (customer_name, customer_email, phone_number, newsletter_signup)
@@ -346,6 +357,7 @@ def create_reservation():
             ))
             customer_id = cursor.fetchone()['customer_id']
         
+        
         # Create reservation with final availability check
         cursor.execute('''
             INSERT INTO Reservations (customer_id, time_slot, table_number, number_of_guests, start_time, end_time)
@@ -354,11 +366,11 @@ def create_reservation():
         ''', (customer_id, start_time, table_number, data['guests'], start_time, end_time))
         
         reservation_id = cursor.fetchone()['reservation_id']
-        
+
         conn.commit()
         print(f"Reservation created successfully: ID {reservation_id}, Table {table_number}")
         
-        # Send confirmation email
+        # Prepare reservation details
         reservation_details = {
             'reservation_id': reservation_id,
             'table_number': table_number,
@@ -367,17 +379,78 @@ def create_reservation():
             'guests': data['guests']
         }
         
-        email_sent = send_confirmation_email(
+        # 1. ALWAYS send reservation confirmation email
+        print(f"📧 Sending reservation confirmation email to {data['email']}")
+        reservation_email_sent = send_confirmation_email(
             data['email'],
             data['customerName'],
             reservation_details
         )
         
+        # 2. Check if newsletter signup requested
+        newsletter_email_sent = False
+        newsletter_already_subscribed = False
+        
+        if data.get('newsletter', False):
+            print(f"📰 Newsletter signup requested during reservation")
+            
+            # Check if customer was already subscribed before this reservation
+            # This prevents duplicate welcome emails
+            try:
+                cursor_check = conn.cursor(cursor_factory=RealDictCursor)
+                
+                # Query the database for previous newsletter status
+                cursor_check.execute('''
+                    SELECT newsletter_signup 
+                    FROM Customers 
+                    WHERE customer_id = %s
+                ''', (customer_id,))
+                
+                customer_status = cursor_check.fetchone()
+                cursor_check.close()
+                
+                # Use the ORIGINAL status we stored earlier
+                if was_already_subscribed:
+                    # Customer was already subscribed (maybe via footer earlier)
+                    newsletter_already_subscribed = True
+                    print(f"ℹ️ Customer already subscribed to newsletter - skipping welcome email")
+                else:
+                    # New subscriber! Send welcome email
+                    print(f"✉️ Sending newsletter welcome email (new subscriber via reservation)")
+                    newsletter_email_sent = send_newsletter_welcome_email(
+                        data['email'],
+                        data['customerName']
+                    )
+                    
+            except Exception as e:
+                print(f"❌ Error checking newsletter status: {e}")
+                # On error, send welcome email to be safe
+                newsletter_email_sent = send_newsletter_welcome_email(
+                    data['email'],
+                    data['customerName']
+                )
+        
+        # Close database connections
+        cursor.close()
+        conn.close()
+        
+        # Build comprehensive response message
         response_message = f'Reservation confirmed! Table #{table_number} reserved for {data["guests"]} guest(s).'
-        if email_sent:
-            response_message += ' A confirmation email has been sent to your email address.'
+        
+        # Add reservation email status
+        if reservation_email_sent:
+            response_message += ' A confirmation email has been sent to your inbox.'
         else:
-            response_message += ' Note: Email confirmation could not be sent, but your reservation is confirmed.'
+            response_message += ' Note: Reservation email could not be sent, but your reservation is confirmed.'
+        
+        # Add newsletter subscription status
+        if data.get('newsletter', False):
+            if newsletter_email_sent:
+                response_message += ' 🎉 Welcome to our newsletter! Check your inbox for a special welcome message.'
+            elif newsletter_already_subscribed:
+                response_message += ' You are already subscribed to our newsletter.'
+            else:
+                response_message += ' You have been added to our newsletter.'
         
         return jsonify({
             'success': True,
@@ -387,7 +460,9 @@ def create_reservation():
             'timeSlot': start_time.isoformat(),
             'endTime': end_time.isoformat(),
             'guests': data['guests'],
-            'emailSent': email_sent
+            'emailSent': reservation_email_sent,
+            'newsletterEmailSent': newsletter_email_sent,
+            'newsletterAlreadySubscribed': newsletter_already_subscribed
         }), 201
         
     except ValueError as e:

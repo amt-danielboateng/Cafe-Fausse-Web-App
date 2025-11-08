@@ -249,7 +249,7 @@ def get_newsletter_welcome_email(subscriber_name=None):
                     <p style="margin: 0 0 15px 0; color: #92400e;">
                         Book your table now and enjoy our culinary excellence
                     </p>
-                    <a href="http://www.cafefausse.com/reservations" class="cta-button">Make a Reservation</a>
+                    <a href="https://cafe-fausse-web-app-3mc2.vercel.app/reservations" class="cta-button">Make a Reservation</a>
                 </div>
                 
                 <p class="welcome-text">
