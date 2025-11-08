@@ -7,6 +7,12 @@ import tiramisuDish from "@/assets/tiramisu.jpg";
 import restaurantInterior from "@/assets/restaurant-interior.jpg";
 import chefCooking from "@/assets/chef-cooking.jpg";
 import heroImage from "@/assets/hero-restaurant.jpg";
+import interior from "@/assets/gallery-cafe-interior.webp";
+import ribeyeSteak from "@/assets/gallery-ribeye-steak.webp";
+import specialEvent from "@/assets/gallery-special-event.webp";
+import home from "@/assets/home-cafe-fausse.webp";
+import beer from "@/assets/craft-beer.jpg";
+import wine from "@/assets/red-wine.jpg";
 
 const awards = [
   {
@@ -44,7 +50,14 @@ const galleryImages = [
   { src: steakDish, alt: "Ribeye steak with mashed potatoes", title: "Ribeye Steak" },
   { src: restaurantInterior, alt: "Restaurant ambiance and decor", title: "Our Ambiance" },
   { src: tiramisuDish, alt: "Classic Italian tiramisu dessert", title: "Tiramisu" },
-  { src: chefCooking, alt: "Chef preparing Italian cuisine", title: "Culinary Excellence" }
+  { src: chefCooking, alt: "Chef preparing Italian cuisine", title: "Culinary Excellence" },
+  { src: specialEvent, alt: "our amazing event", title: "Our amazing event" },
+  { src: interior, alt: "Interior design", title: "Our interior" },
+  { src: ribeyeSteak, alt: "Ribeye steak with mashed potatoes", title: "Steak" },
+  { src: home, alt: "Premier Room Sale Event", title: "Classic room" },
+  { src: beer, alt: "Our beer", title: "Craft Beer" },
+  { src: wine, alt: "Our white wine", title: "White Wine" }
+
 ];
 
 const Gallery = () => {

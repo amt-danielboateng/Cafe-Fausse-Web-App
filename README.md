@@ -44,7 +44,7 @@ npm i
 npm run dev
 ```
 
-Frontend will be available at `http://localhost:5173`
+Frontend will be available at `https://cafe-fausse-web-app-3mc2.vercel.app/`
 
 ### Backend Setup
 

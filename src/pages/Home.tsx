@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, Award, Clock, MapPin, Phone } from "lucide-react";
 import heroImage from "@/assets/hero-restaurant.jpg";
 
+
 const Home = () => {
   return (
     <main className="min-h-screen">
