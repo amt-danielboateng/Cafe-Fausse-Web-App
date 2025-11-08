@@ -1,54 +1,131 @@
-# Welcome to the Café Fausse Web App project
+# Café Fausse Web App
 
-## Project info
+A modern web application for a fictional café, built with React, TypeScript, and Tailwind CSS.
 
-**URL**: 
+## Solution Overview
 
-**Use your preferred IDE**
+This project implements a full-stack café website featuring:
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+### Frontend
+- React with TypeScript for type safety
+- shadcn-ui components for modern UI
+- Tailwind CSS for responsive styling
+- Vite for fast development and building
+- React Router for navigation
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+### Backend
+- Flask REST API with Python
+- PostgreSQL database for data persistence
+- Email notifications using Flask-Mail
+- CORS enabled for frontend integration
+- Session-based authentication
 
-Follow these steps:
+## How to Run Locally
+
+### Prerequisites
+- Node.js (recommended: install with [nvm](https://github.com/nvm-sh/nvm#installing-and-updating))
+- Python 3.8+
+- PostgreSQL database
+- npm
+
+### Frontend Setup
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
+# Clone the repository
 git clone <YOUR_GIT_URL>
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+# Navigate to project directory
+cd Cafe-Fausse-Web-App
 
-# Step 3: Install the necessary dependencies.
+# Install frontend dependencies
 npm i
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
+# Start frontend development server
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Frontend will be available at `http://localhost:5173`
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+### Backend Setup
+
+```sh
+# Navigate to backend directory
+cd backend
+
+# Create virtual environment
+python -m venv venv
+
+# Activate virtual environment
+# Windows:
+venv\Scripts\activate
+
+# macOS/Linux:
+source venv/bin/activate
+
+# Install backend dependencies
+pip install -r requirements.txt
+
+# Set up environment variables
+# Create .env file with database and email configuration
+
+# Start backend server
+python app.py
+flask run
+```
+
+Backend API will be available at `http://localhost:5000`
+
+## AI Tooling Used
+
+**Lovable** was used to generate the initial codebase:
+- Generated the complete React application structure with TypeScript and Tailwind CSS given the SRS document
+- Created all base components and styling
+- Provided a solid foundation for the café website
+
+**Amazon Q Developer** was used for post-clone development:
+- **Code Updates**: Made targeted improvements and additions to existing components
+- **Problem Solving**: Helped debug issues and optimize code after cloning from remote
+- **Best Practices**: Provided guidance on code refinements and TypeScript usage
+- **What Worked Well**: Seamless transition from Lovable-generated code to local development with intelligent code suggestions
+
+## Deployment
+
+*Currently runs locally only*
+
+## Development Options
+
+## Technologies Used
+
+### Frontend
+- React 18 with TypeScript
+- Vite for build tooling
+- shadcn-ui component library
+- Tailwind CSS for styling
+- React Router for navigation
+
+### Backend
+- Flask (Python web framework)
+- PostgreSQL database
+- psycopg2 for database connectivity
+- Flask-Mail for email notifications
+- Flask-CORS for cross-origin requests
+- python-dotenv for environment management
+
+### Development Options
+
+**Use your preferred IDE**
+
+Clone this repo and work locally with both frontend and backend running simultaneously.
+
+**Edit directly in GitHub**
+
+- Navigate to desired files and click the "Edit" button
+- Make changes and commit directly
 
 **Use GitHub Codespaces**
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+- Click "Code" → "Codespaces" → "New codespace"
+- Full development environment in the browser
 
 
 
