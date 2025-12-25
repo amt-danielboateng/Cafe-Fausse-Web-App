@@ -90,7 +90,7 @@ Backend API will be available at `http://localhost:5000`
 
 ## Deployment
 
-*Currently runs locally only*
+*Currently runs locally and remotely*
 
 ## Development Options
 
